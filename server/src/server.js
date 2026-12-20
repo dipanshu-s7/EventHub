@@ -1,5 +1,6 @@
 const env = require("./config/env");
 const { connectDB, disconnectDB } = require("./config/db");
+const { startExpireHoldsJob, stopExpireHoldsJob } = require("./jobs/expireHolds.job");
 const app = require("./app");
 
 let server;
@@ -7,6 +8,7 @@ let server;
 const startServer = async () => {
   try {
     await connectDB();
+    startExpireHoldsJob();
     server = app.listen(env.PORT, () => {
       console.log(`EventHub v2 API running on http://localhost:${env.PORT} (${env.NODE_ENV})`);
     });
@@ -18,6 +20,7 @@ const startServer = async () => {
 
 const shutdown = async (signal) => {
   console.log(`\n${signal} received. Shutting down gracefully...`);
+  stopExpireHoldsJob();
   if (server) {
     server.close(async () => {
       await disconnectDB();

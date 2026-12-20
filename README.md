@@ -1,83 +1,83 @@
-# EventHub - Full-Stack Event Booking Platform
+# EventHub
 
-EventHub is a full-stack MERN application that allows users to seamlessly browse, register, and pay natively without any third party tools. It features an administrative dashboard for event organizers to create and manage free and paid events. All bookings can be managed manually by an admin to handle payments directly.
-
-## Features
-- **User Authentication**: Secure login & registration with JWT and bcrypt.
-- **2FA OTP Verification**: 
-  - Mandatory Email OTP to activate your account upon Registration (or delayed login attempts).
-  - Mandatory Email OTP to finalize and secure event ticket booking.
-- **Role-Based Access**: 
-  - **Admin**: Create, edit, and delete events. Confirm and reject all incoming booking requests, mark them as 'Paid' or 'Not Paid'. Access is strictly locked to database-flagged users only.
-  - **User**: Browse events, submit ticket booking requests via OTP, view personal dashboard pending status, and cancel bookings.
-- **Event Management**: Create free and paid events with detailed descriptions, external image URLs, dates, categories, and seating capacity.
-- **Smart Booking System**:
-  - Mandatory 2FA OTP to authorize a booking request.
-  - All booking requests (both free and paid) enter a secure 'Pending' queue for Admin verification.
-  - Seat availability accurately updates and securely validates against overbooking logic.
-- **Admin Analytics Dashboard**: Track live data such as Pending Requests, Total Revenue, and Total Confirmed Paid Clients directly from the admin panel.
-- **Email Notifications**: Automated email delivery upon successful booking confirmation using Nodemailer.
-- **Sleek UI/UX**: Built entirely with React, Tailwind CSS, and polished with micro-interactions.
+EventHub is a multi-organizer event discovery, multi-tier ticketing, and QR check-in platform built with Node.js, Express, MongoDB, and React.
 
 ---
 
-## 🚀 Setup Instructions
+## Key Features
 
-### Prerequisites
-Make sure you have [Node.js](https://nodejs.org/) installed on your machine.
-You will also need a MongoDB database (e.g., [MongoDB Atlas Free Tier](https://www.mongodb.com/cloud/atlas/register)).
+- **Role-Based Access Control:** Guest, Attendee (`user`), Approved Organizer (`organizer`), and Admin (`admin`) roles with JWT authentication, crypto-secure hashed OTP email verification, and password recovery.
+- **Organizer Onboarding & Public Profiles:** Any attendee can apply to become an organizer with a custom organization logo (Cloudinary). Admins review applications with 1-click approval or rejection feedback emails. Approved organizers get public profiles (`/organizers/:slug`) with follower counts and follow/unfollow toggling.
+- **Multi-Tier Event Discovery & Management:** Organizers create, edit, publish, unpublish, or cancel in-person and online events with Cloudinary cover banners and dynamic free/paid ticket tiers. Attendees explore published events via debounced search, category pills, format/price filters, sorting, and pagination.
+- **Atomic Seat Reservation & Razorpay Checkout:** Server-calculated pricing with atomic MongoDB seat locking (`$elemMatch` + `$gte` + `$inc`) prevents overbooking under concurrent traffic. Free tiers confirm immediately; paid tiers hold seats for 10 minutes via Razorpay Checkout with `crypto.timingSafeEqual` HMAC-SHA256 verification, webhook fallback, immediate modal-dismiss seat release (`cancel-hold`), and an automated 2-minute cron job to expire abandoned holds.
+- **Digital QR Tickets & Check-In Desk:** Each confirmed seat receives a unique `EH-XXXXXXXX` code and HMAC-signed `qrToken` delivered inline in confirmation emails and accessible in **My Tickets** (with QR PNG download, printing, and unlocked online meeting links). Organizers check in attendees via manual code lookup or live camera QR scanning (`html5-qrcode`) with atomic duplicate-scan protection (`409 Conflict`).
+- **Analytics Dashboards:** Interactive Recharts dashboards for organizers (revenue, tickets sold, check-in rate, 7–90 day sales trend, per-event tier breakdown & attendance gauge) and admins (platform GTV, user/organizer/event metrics, daily trend, and category supply).
 
-### 1. Environment Variables Configuration
-Navigate to `server/.env` and fill in the necessary keys:
-```env
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=supersecretjwtkey_eventhub
-EMAIL_USER=your_gmail_address
-EMAIL_PASS=your_gmail_app_password
-PORT=5000
-```
-> **Note**: For `EMAIL_PASS`, you need to generate an "App Password" from your Google Account settings, standard passwords won't work due to 2FA.
+---
 
-### 2. Run from Outer Folder (Single Terminal)
-You can now manage both backend and frontend from the project root:
+## Tech Stack
 
+- **Backend (`server/`):** Node.js, Express, MongoDB & Mongoose, Zod, bcryptjs, JWT, Helmet, express-rate-limit, Razorpay SDK, Cloudinary, Multer, Nodemailer, `qrcode`, `node-cron`.
+- **Frontend (`client/`):** React 18, Vite, React Router v6, Tailwind CSS, Axios, `lucide-react`, `react-hot-toast`, `qrcode.react`, `html5-qrcode`, Recharts.
+
+---
+
+## Getting Started
+
+### 1. Install Dependencies
 ```bash
-# from EventHub root
-npm install
-npm run install:all
-npm run dev
+npm install --prefix server
+npm install --prefix client
 ```
 
-- `npm run dev` starts both `server` and `client` together using `concurrently`.
-- `npm run dev:all` installs dependencies (server + client) and starts both in one command.
-- `npm run start` runs backend `start` + frontend `preview` together.
+### 2. Configure Environment Variables
+Copy the example templates and populate your credentials:
 
-### 3. Install Dependencies
-Open two separate terminals for the backend and frontend.
+- `server/.env` (from `server/.env.example`):
+  ```env
+  PORT=5000
+  NODE_ENV=development
+  MONGO_URI=mongodb://localhost:27017/eventhub_v2
+  CLIENT_URL=http://localhost:5173
+  JWT_SECRET=replace_with_strong_secret
+  JWT_EXPIRES_IN=7d
 
-**Backend Terminal:**
+  EMAIL_USER=your_email@gmail.com
+  EMAIL_PASS=your_gmail_app_password
+
+  CLOUDINARY_CLOUD_NAME=your_cloud_name
+  CLOUDINARY_API_KEY=your_api_key
+  CLOUDINARY_API_SECRET=your_api_secret
+
+  RAZORPAY_KEY_ID=rzp_test_xxxxxxxx
+  RAZORPAY_KEY_SECRET=your_razorpay_test_secret
+  RAZORPAY_WEBHOOK_SECRET=your_webhook_secret
+
+  TICKET_SIGNING_SECRET=replace_with_ticket_hmac_secret
+  ```
+- `client/.env` (from `client/.env.example`):
+  ```env
+  VITE_API_URL=http://localhost:5000/api
+  ```
+
+### 3. Seed Development Data
 ```bash
-cd server
-npm install --legacy-peer-deps
+npm run seed --prefix server
 ```
+Creates baseline demo accounts and sample multi-tier events:
+- **Admin:** `admin@eventhub.com` / `Admin@1234`
+- **Organizer:** `organizer@eventhub.com` / `Organizer@1234`
+- **Attendee:** `attendee@eventhub.com` / `Attendee@1234`
 
-**Frontend Terminal:**
+### 4. Run Locally
 ```bash
-cd client
-npm install
+npm run dev:server
+npm run dev:client
 ```
+- Frontend: `http://localhost:5173`
+- Backend API: `http://localhost:5000` (health check at `GET /api/health`)
 
-### 4. Run the Application Local Servers
-**Run Backend:**
+### 5. Production Build
 ```bash
-cd server
-npm run dev
+npm run build --prefix client
 ```
-*(Server will run on `http://localhost:5000`)*
-
-**Run Frontend:**
-```bash
-cd client
-npm run dev
-```
-*(Client will run on a local port provided by Vite, typically `http://localhost:5173`)*

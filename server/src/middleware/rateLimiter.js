@@ -37,8 +37,19 @@ const otpResendLimiter = rateLimit({
   handler: createRateLimitHandler("Please wait 60 seconds before requesting another OTP."),
 });
 
+const paymentLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: createRateLimitHandler(
+    "Too many checkout requests. Please wait a few minutes and try again."
+  ),
+});
+
 module.exports = {
   apiLimiter,
   authLimiter,
   otpResendLimiter,
+  paymentLimiter,
 };

@@ -236,9 +236,46 @@ const moderateEvent = async (eventId, { status, reason = "" }) => {
   return { event };
 };
 
+const listUsers = async ({ role = "all", search = "", page = 1, limit = 20 }) => {
+  const filter = {};
+  if (role && role !== "all") {
+    filter.role = role;
+  }
+  if (search) {
+    const regex = new RegExp(escapeRegex(search), "i");
+    filter.$or = [
+      { name: regex },
+      { email: regex },
+      { "organizerProfile.orgName": regex },
+    ];
+  }
+
+  const skip = (page - 1) * limit;
+  const [users, total] = await Promise.all([
+    User.find(filter)
+      .select("name email role isVerified organizerStatus organizerProfile.orgName createdAt")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    User.countDocuments(filter),
+  ]);
+
+  return {
+    users,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  };
+};
+
 module.exports = {
   listOrganizerApplications,
   reviewOrganizerApplication,
   listAllEvents,
   moderateEvent,
+  listUsers,
 };

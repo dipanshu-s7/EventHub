@@ -25,7 +25,7 @@ const envSchema = z.object({
   EMAIL_USER: z.string().optional().default(""),
   EMAIL_PASS: z.string().optional().default(""),
 
-  // Phase 2+ integrations (optional in Phase 1)
+  // Third-party integrations (Cloudinary media, Razorpay payments, QR signing)
   CLOUDINARY_CLOUD_NAME: z.string().optional().default(""),
   CLOUDINARY_API_KEY: z.string().optional().default(""),
   CLOUDINARY_API_SECRET: z.string().optional().default(""),

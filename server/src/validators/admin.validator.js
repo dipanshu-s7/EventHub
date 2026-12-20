@@ -55,9 +55,19 @@ const moderateEventSchema = {
   }),
 };
 
+const listUsersQuerySchema = {
+  query: z.object({
+    role: emptyToUndefined(z.enum(["all", "user", "organizer", "admin"]).default("all")),
+    search: z.string().trim().max(120).optional().default(""),
+    page: emptyToUndefined(z.coerce.number().int().min(1).default(1)),
+    limit: emptyToUndefined(z.coerce.number().int().min(1).max(50).default(20)),
+  }),
+};
+
 module.exports = {
   listOrganizersQuerySchema,
   reviewOrganizerSchema,
   listEventsQuerySchema,
   moderateEventSchema,
+  listUsersQuerySchema,
 };

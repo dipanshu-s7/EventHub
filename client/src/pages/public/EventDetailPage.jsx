@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   ArrowLeft,
@@ -13,7 +13,10 @@ import {
   Video,
 } from "lucide-react";
 import { eventsApi } from "../../api/events.api";
+import { ordersApi } from "../../api/orders.api";
 import { extractApiError } from "../../api/auth.api";
+import { loadRazorpayScript } from "../../utils/razorpay";
+import { useAuth } from "../../context/AuthContext";
 import TierSelector from "../../components/events/TierSelector";
 
 const formatFullDate = (iso) => {
@@ -36,13 +39,16 @@ const formatTime = (iso) => {
 
 export default function EventDetailPage() {
   const { slugOrId } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
 
-  const loadEvent = useCallback(async () => {
-    setLoading(true);
+  const loadEvent = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     setNotFound(false);
     try {
       const res = await eventsApi.getBySlugOrId(slugOrId);
@@ -54,13 +60,116 @@ export default function EventDetailPage() {
         toast.error(extractApiError(err, "Failed to load event details."));
       }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [slugOrId]);
 
   useEffect(() => {
     loadEvent();
   }, [loadEvent]);
+
+  const handleCheckout = async ({ tier, quantity }) => {
+    if (!event?._id || !tier?._id || checkoutLoading) return;
+
+    setCheckoutLoading(true);
+    try {
+      const createRes = await ordersApi.createOrder({
+        eventId: event._id,
+        tierId: tier._id,
+        quantity,
+      });
+
+      const { order, razorpay } = createRes.data || {};
+
+      // Free tier: confirmed immediately on backend
+      if (order?.paymentProvider === "free") {
+        toast.success("Tickets confirmed! Your digital QR passes are ready.");
+        navigate("/my-tickets");
+        return;
+      }
+
+      // Paid tier: open Razorpay Test Mode Checkout modal
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !window.Razorpay) {
+        await ordersApi.cancelHold(order._id).catch(() => {});
+        await loadEvent({ silent: true });
+        toast.error("Unable to load Razorpay Checkout. Held seats have been released.");
+        return;
+      }
+
+      let paymentSubmitted = false;
+
+      const options = {
+        key: razorpay.keyId,
+        amount: razorpay.amount,
+        currency: razorpay.currency,
+        order_id: razorpay.orderId,
+        name: "EventHub",
+        description: `${event.title} — ${tier.name} (×${quantity})`,
+        prefill: {
+          name: user?.name || "",
+          email: user?.email || "",
+        },
+        theme: {
+          color: "#4f46e5",
+        },
+        handler: async (response) => {
+          paymentSubmitted = true;
+          const verifyingToast = toast.loading("Verifying payment & issuing tickets...");
+          try {
+            await ordersApi.verifyPayment({
+              orderId: order._id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            });
+            toast.success("Payment verified! Tickets confirmed.", { id: verifyingToast });
+            navigate("/my-tickets");
+          } catch (verifyErr) {
+            toast.error(extractApiError(verifyErr, "Payment verification failed."), {
+              id: verifyingToast,
+            });
+            await loadEvent({ silent: true });
+          } finally {
+            setCheckoutLoading(false);
+          }
+        },
+        modal: {
+          ondismiss: async () => {
+            if (paymentSubmitted) return;
+            try {
+              await ordersApi.cancelHold(order._id);
+              toast("Checkout closed — held seats released immediately.");
+            } catch {
+              // Hold will still expire automatically if already handled
+            } finally {
+              await loadEvent({ silent: true });
+              setCheckoutLoading(false);
+            }
+          },
+        },
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.on("payment.failed", async (failResponse) => {
+        paymentSubmitted = true;
+        const desc = failResponse?.error?.description || "Payment failed. Please try again.";
+        toast.error(desc);
+        await ordersApi.cancelHold(order._id).catch(() => {});
+        await loadEvent({ silent: true });
+        setCheckoutLoading(false);
+      });
+
+      rzp.open();
+    } catch (err) {
+      const status = err?.response?.status;
+      toast.error(extractApiError(err, "Could not start checkout."));
+      if (status === 409) {
+        await loadEvent({ silent: true });
+      }
+      setCheckoutLoading(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -278,7 +387,11 @@ export default function EventDetailPage() {
         </div>
 
         <aside className="lg:sticky lg:top-24">
-          <TierSelector event={event} />
+          <TierSelector
+            event={event}
+            onCheckout={handleCheckout}
+            checkoutLoading={checkoutLoading}
+          />
         </aside>
       </div>
     </div>

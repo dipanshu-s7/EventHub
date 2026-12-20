@@ -77,7 +77,7 @@ const renderBaseTemplate = ({ title, greeting, bodyHtml, footerNote }) => `
 </html>
 `;
 
-const sendMail = async ({ to, subject, html, text, devPreviewMeta = {} }) => {
+const sendMail = async ({ to, subject, html, text, attachments = [], devPreviewMeta = {} }) => {
   if (!isSmtpConfigured()) {
     if (env.NODE_ENV !== "production") {
       console.log("\n================ [EventHub Dev Email Preview] ================");
@@ -99,6 +99,7 @@ const sendMail = async ({ to, subject, html, text, devPreviewMeta = {} }) => {
     subject,
     text,
     html,
+    ...(attachments.length > 0 ? { attachments } : {}),
   });
 };
 
@@ -269,6 +270,104 @@ const sendEventModeratedEmail = async ({ to, name, eventTitle, status, reason })
   });
 };
 
+const sendOrderConfirmationEmail = async ({
+  to,
+  name,
+  eventTitle,
+  eventDate,
+  tierName,
+  quantity,
+  totalAmount,
+  ticketCodes = [],
+  qrAttachments = [],
+}) => {
+  const safeTitle = escapeHtml(eventTitle);
+  const safeTier = escapeHtml(tierName);
+  const safeDate = escapeHtml(
+    eventDate ? new Date(eventDate).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : ""
+  );
+  const amountLabel = totalAmount === 0 ? "Free" : `₹${Number(totalAmount).toLocaleString("en-IN")}`;
+  const ticketsUrl = escapeHtml(`${env.CLIENT_URL.replace(/\/$/, "")}/my-tickets`);
+
+  const qrBlock =
+    qrAttachments.length > 0
+      ? qrAttachments
+          .map(
+            (att) => `
+        <div style="margin:14px 0;padding:16px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;text-align:center;">
+          <img src="cid:${escapeHtml(att.cid)}" alt="QR Pass ${escapeHtml(
+              att.ticketCode
+            )}" width="180" height="180" style="display:block;margin:0 auto 10px;" />
+          <p style="margin:0;font-family:monospace;font-size:15px;font-weight:700;color:#4f46e5;">${escapeHtml(
+            att.ticketCode
+          )}</p>
+        </div>`
+          )
+          .join("")
+      : ticketCodes
+          .map(
+            (code) =>
+              `<li style="margin:6px 0;font-family:monospace;font-size:15px;font-weight:700;color:#4f46e5;">${escapeHtml(
+                code
+              )}</li>`
+          )
+          .join("");
+
+  const ticketsSection =
+    qrAttachments.length > 0
+      ? `<div style="margin:18px 0;padding:16px;background:#eef2ff;border-radius:12px;">
+          <p style="margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;color:#3730a3;text-align:center;">Your Digital QR Ticket(s)</p>
+          ${qrBlock}
+        </div>`
+      : ticketCodes.length > 0
+      ? `<div style="margin:18px 0;padding:16px;background:#eef2ff;border-radius:12px;">
+          <p style="margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;color:#3730a3;">Your Ticket Code(s)</p>
+          <ul style="margin:0;padding-left:18px;">${qrBlock}</ul>
+        </div>`
+      : "";
+
+  const html = renderBaseTemplate({
+    title: "Your EventHub tickets are confirmed!",
+    greeting: `Hi ${name},`,
+    bodyHtml: `
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#334155;">
+        Your booking for <strong>${safeTitle}</strong> is confirmed.
+      </p>
+      <div style="margin:18px 0;padding:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+        <p style="margin:0 0 6px;font-size:13px;color:#475569;"><strong>Date:</strong> ${safeDate}</p>
+        <p style="margin:0 0 6px;font-size:13px;color:#475569;"><strong>Tier:</strong> ${safeTier} × ${escapeHtml(
+      quantity
+    )}</p>
+        <p style="margin:0;font-size:13px;color:#475569;"><strong>Total Paid:</strong> ${escapeHtml(
+          amountLabel
+        )}</p>
+      </div>
+      ${ticketsSection}
+      <div style="margin:24px 0;text-align:center;">
+        <a href="${ticketsUrl}" style="display:inline-block;padding:12px 24px;background:#4f46e5;color:#ffffff;text-decoration:none;font-weight:600;border-radius:10px;font-size:14px;">
+          Open My Tickets
+        </a>
+      </div>
+    `,
+    footerNote: "Present your QR code or ticket code at the event check-in desk.",
+  });
+
+  return sendMail({
+    to,
+    subject: `EventHub — Booking Confirmed: ${eventTitle}`,
+    text: `Hi ${name}, your booking for ${eventTitle} (${tierName} x ${quantity}, ${amountLabel}) is confirmed. Ticket codes: ${ticketCodes.join(
+      ", "
+    )}`,
+    html,
+    attachments: qrAttachments.map(({ filename, content, cid, contentType }) => ({
+      filename,
+      content,
+      cid,
+      contentType,
+    })),
+  });
+};
+
 module.exports = {
   escapeHtml,
   sendMail,
@@ -277,4 +376,5 @@ module.exports = {
   sendOrganizerApprovedEmail,
   sendOrganizerRejectedEmail,
   sendEventModeratedEmail,
+  sendOrderConfirmationEmail,
 };

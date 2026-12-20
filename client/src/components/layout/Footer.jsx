@@ -8,7 +8,7 @@ export default function Footer() {
           <span className="flex h-6 w-6 items-center justify-center rounded-md bg-indigo-600 text-white">
             <Calendar className="h-3.5 w-3.5" />
           </span>
-          EventHub v2
+          EventHub
         </div>
         <p className="text-xs text-slate-500">
           Multi-organizer event discovery, ticketing &amp; check-in platform.

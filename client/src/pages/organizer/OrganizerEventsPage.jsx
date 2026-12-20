@@ -11,6 +11,7 @@ import {
   MapPin,
   Pencil,
   Plus,
+  QrCode,
   Settings,
   Trash2,
   Video,
@@ -274,6 +275,14 @@ export default function OrganizerEventsPage() {
                       </div>
 
                       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                        <Link
+                          to={`/organizer/events/${event._id}/manage`}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          Manage &amp; Check-In
+                        </Link>
+
                         <Link
                           to={`/events/${event.slug || event._id}`}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"

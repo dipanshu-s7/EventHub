@@ -7,6 +7,7 @@ const {
   reviewOrganizerSchema,
   listEventsQuerySchema,
   moderateEventSchema,
+  listUsersQuerySchema,
 } = require("../validators/admin.validator");
 
 const router = express.Router();
@@ -26,5 +27,7 @@ router.patch(
   validate(moderateEventSchema),
   adminController.moderateEvent
 );
+
+router.get("/users", validate(listUsersQuerySchema), adminController.listUsers);
 
 module.exports = router;

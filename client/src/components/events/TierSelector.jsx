@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Check, Minus, Plus, ShieldCheck, Ticket } from "lucide-react";
+import { Check, Loader2, Minus, Plus, ShieldCheck, Ticket } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
-export default function TierSelector({ event, onCheckout }) {
+export default function TierSelector({ event, onCheckout, checkoutLoading = false }) {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -58,12 +58,7 @@ export default function TierSelector({ event, onCheckout }) {
       return;
     }
 
-    toast(
-      `Ready for checkout: ${quantity} × ${selectedTier.name} (${
-        totalAmount === 0 ? "Free" : `₹${totalAmount}`
-      }). Razorpay & instant free ticketing activate in Phase 4!`,
-      { icon: "🎟️" }
-    );
+    toast.error("Checkout is currently unavailable for this event.");
   };
 
   return (
@@ -182,21 +177,28 @@ export default function TierSelector({ event, onCheckout }) {
 
       <button
         type="button"
-        disabled={isEventUnavailable || !selectedTier || maxQty === 0}
+        disabled={checkoutLoading || isEventUnavailable || !selectedTier || maxQty === 0}
         onClick={handleBookClick}
         className="btn-primary mt-5 w-full py-3 text-sm"
       >
-        {event?.status === "cancelled"
-          ? "Event Cancelled"
-          : event?.status === "draft"
-          ? "Draft Preview (Not Published)"
-          : isEventEnded
-          ? "Event Has Started"
-          : maxQty === 0
-          ? "Sold Out"
-          : totalAmount === 0
-          ? `Get ${quantity} Free Ticket${quantity > 1 ? "s" : ""}`
-          : `Book Now · ₹${totalAmount.toLocaleString("en-IN")}`}
+        {checkoutLoading ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Processing reservation...
+          </>
+        ) : event?.status === "cancelled" ? (
+          "Event Cancelled"
+        ) : event?.status === "draft" ? (
+          "Draft Preview (Not Published)"
+        ) : isEventEnded ? (
+          "Event Has Started"
+        ) : maxQty === 0 ? (
+          "Sold Out"
+        ) : totalAmount === 0 ? (
+          `Get ${quantity} Free Ticket${quantity > 1 ? "s" : ""}`
+        ) : (
+          `Book Now · ₹${totalAmount.toLocaleString("en-IN")}`
+        )}
       </button>
 
       <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-slate-500">

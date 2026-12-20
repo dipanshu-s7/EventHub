@@ -57,9 +57,24 @@ const moderateEvent = async (req, res, next) => {
   }
 };
 
+const listUsers = async (req, res, next) => {
+  try {
+    const result = await adminService.listUsers(req.query);
+    return res.status(200).json({
+      success: true,
+      data: result.users,
+      pagination: result.pagination,
+      message: "Platform users loaded.",
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
 module.exports = {
   listOrganizers,
   reviewOrganizer,
   listEvents,
   moderateEvent,
+  listUsers,
 };
