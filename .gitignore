@@ -49,6 +49,7 @@ tmp/
 temp/
 
 # Temporary verification scripts, screenshots & local test uploads
+eventhub_v2_docs/
 scratch/
 uploads/
 server/uploads/
