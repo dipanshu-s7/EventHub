@@ -6,6 +6,8 @@ const Follow = require("../models/Follow");
 const { uploadImageBuffer } = require("../config/cloudinary");
 const { AppError } = require("../middleware/errorHandler");
 
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const slugify = (text) => {
   const base = String(text || "")
     .toLowerCase()
@@ -288,6 +290,137 @@ const getMyFollowing = async (followerId) => {
   return { organizers };
 };
 
+const listPublicOrganizers = async (
+  { search = "", sort = "followers", page = 1, limit = 12 } = {},
+  viewerUserId = null
+) => {
+  const filter = {
+    role: "organizer",
+    organizerStatus: "approved",
+  };
+
+  if (search) {
+    const regex = new RegExp(escapeRegex(search), "i");
+    filter.$or = [
+      { name: regex },
+      { "organizerProfile.orgName": regex },
+      { "organizerProfile.bio": regex },
+      { "organizerProfile.slug": regex },
+    ];
+  }
+
+  const allMatching = await User.find(filter)
+    .select("name avatarUrl organizerProfile createdAt")
+    .lean();
+
+  const total = allMatching.length;
+  if (total === 0) {
+    return {
+      organizers: [],
+      pagination: {
+        page,
+        limit,
+        total: 0,
+        totalPages: 1,
+      },
+    };
+  }
+
+  const organizerIds = allMatching.map((u) => u._id);
+  const now = new Date();
+
+  const [followerCountsAgg, upcomingEventsAgg, totalEventsAgg, viewerFollows] = await Promise.all([
+    Follow.aggregate([
+      { $match: { organizerId: { $in: organizerIds } } },
+      { $group: { _id: "$organizerId", count: { $sum: 1 } } },
+    ]),
+    Event.aggregate([
+      {
+        $match: {
+          organizerId: { $in: organizerIds },
+          status: "published",
+          startDate: { $gte: now },
+        },
+      },
+      { $group: { _id: "$organizerId", count: { $sum: 1 } } },
+    ]),
+    Event.aggregate([
+      {
+        $match: {
+          organizerId: { $in: organizerIds },
+          status: "published",
+        },
+      },
+      { $group: { _id: "$organizerId", count: { $sum: 1 } } },
+    ]),
+    viewerUserId
+      ? Follow.find({
+          followerId: viewerUserId,
+          organizerId: { $in: organizerIds },
+        })
+          .select("organizerId")
+          .lean()
+      : Promise.resolve([]),
+  ]);
+
+  const followerMap = new Map(followerCountsAgg.map((r) => [String(r._id), r.count]));
+  const upcomingMap = new Map(upcomingEventsAgg.map((r) => [String(r._id), r.count]));
+  const totalEventsMap = new Map(totalEventsAgg.map((r) => [String(r._id), r.count]));
+  const followingSet = new Set(viewerFollows.map((f) => String(f.organizerId)));
+
+  const enriched = allMatching.map((org) => {
+    const idStr = String(org._id);
+    return {
+      _id: org._id,
+      name: org.name,
+      avatarUrl: org.avatarUrl || "",
+      organizerProfile: org.organizerProfile || {},
+      followerCount: followerMap.get(idStr) || 0,
+      upcomingEventCount: upcomingMap.get(idStr) || 0,
+      totalEventCount: totalEventsMap.get(idStr) || 0,
+      isFollowing: followingSet.has(idStr),
+      createdAt: org.createdAt,
+    };
+  });
+
+  enriched.sort((a, b) => {
+    if (sort === "events") {
+      return (
+        b.upcomingEventCount - a.upcomingEventCount ||
+        b.followerCount - a.followerCount ||
+        new Date(b.organizerProfile?.reviewedAt || b.createdAt) -
+          new Date(a.organizerProfile?.reviewedAt || a.createdAt)
+      );
+    }
+    if (sort === "newest") {
+      return (
+        new Date(b.organizerProfile?.reviewedAt || b.createdAt) -
+        new Date(a.organizerProfile?.reviewedAt || a.createdAt)
+      );
+    }
+    // Default: "followers"
+    return (
+      b.followerCount - a.followerCount ||
+      b.upcomingEventCount - a.upcomingEventCount ||
+      new Date(b.organizerProfile?.reviewedAt || b.createdAt) -
+        new Date(a.organizerProfile?.reviewedAt || a.createdAt)
+    );
+  });
+
+  const skip = (page - 1) * limit;
+  const paginated = enriched.slice(skip, skip + limit);
+
+  return {
+    organizers: paginated,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  };
+};
+
 module.exports = {
   generateUniqueSlug,
   applyForOrganizer,
@@ -295,4 +428,5 @@ module.exports = {
   getPublicProfile,
   toggleFollow,
   getMyFollowing,
+  listPublicOrganizers,
 };

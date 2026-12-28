@@ -2,6 +2,7 @@ const User = require("../models/User");
 const Event = require("../models/Event");
 const emailService = require("./email.service");
 const { generateUniqueSlug } = require("./organizer.service");
+const { DEMO_ORGANIZER_EMAIL } = require("../config/demoAccounts");
 const { AppError } = require("../middleware/errorHandler");
 
 const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -77,6 +78,10 @@ const reviewOrganizerApplication = async (userId, { decision, rejectionReason = 
 
   if (user.organizerStatus === "none") {
     throw new AppError("This user has not submitted an organizer application.", 400);
+  }
+
+  if (user.email === DEMO_ORGANIZER_EMAIL && decision === "rejected") {
+    throw new AppError("The demo organizer account cannot be revoked.", 403);
   }
 
   const orgName = user.organizerProfile?.orgName || user.name;
