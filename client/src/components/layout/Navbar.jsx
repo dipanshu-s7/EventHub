@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Sparkles,
   Ticket,
+  Users,
   X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
@@ -84,6 +85,11 @@ export default function Navbar() {
             <NavLink to="/" end className={navLinkClass}>
               <Compass className="h-4 w-4" />
               Explore
+            </NavLink>
+
+            <NavLink to="/organizers" end className={navLinkClass}>
+              <Users className="h-4 w-4" />
+              Organizers
             </NavLink>
 
             {isAuthenticated && (
@@ -238,6 +244,16 @@ export default function Navbar() {
             <NavLink to="/" end onClick={() => setMobileOpen(false)} className={navLinkClass}>
               <Compass className="h-4 w-4" />
               Explore
+            </NavLink>
+
+            <NavLink
+              to="/organizers"
+              end
+              onClick={() => setMobileOpen(false)}
+              className={navLinkClass}
+            >
+              <Users className="h-4 w-4" />
+              Organizers
             </NavLink>
 
             {isAuthenticated ? (

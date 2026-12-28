@@ -8,9 +8,17 @@ const {
   updateOrganizerProfileSchema,
   followOrganizerParamSchema,
   slugOrIdParamSchema,
+  listPublicOrganizersQuerySchema,
 } = require("../validators/organizer.validator");
 
 const router = express.Router();
+
+router.get(
+  "/",
+  optionalAuth,
+  validate(listPublicOrganizersQuerySchema),
+  organizerController.listPublic
+);
 
 router.post(
   "/apply",

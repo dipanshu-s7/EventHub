@@ -85,9 +85,22 @@ const slugOrIdParamSchema = {
   }),
 };
 
+const emptyToUndefined = (schema) =>
+  z.preprocess((val) => (typeof val === "string" && val.trim() === "" ? undefined : val), schema);
+
+const listPublicOrganizersQuerySchema = {
+  query: z.object({
+    search: z.string().trim().max(120).optional().default(""),
+    sort: emptyToUndefined(z.enum(["followers", "events", "newest"]).default("followers")),
+    page: emptyToUndefined(z.coerce.number().int().min(1).default(1)),
+    limit: emptyToUndefined(z.coerce.number().int().min(1).max(48).default(12)),
+  }),
+};
+
 module.exports = {
   applyOrganizerSchema,
   updateOrganizerProfileSchema,
   followOrganizerParamSchema,
   slugOrIdParamSchema,
+  listPublicOrganizersQuerySchema,
 };

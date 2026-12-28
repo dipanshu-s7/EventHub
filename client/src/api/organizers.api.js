@@ -11,6 +11,14 @@ const buildOrganizerFormData = ({ orgName, bio, website, socials, logoFile }) =>
 };
 
 export const organizersApi = {
+  listPublic: async (params = {}) => {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, value]) => value !== "" && value !== undefined && value !== null)
+    );
+    const { data } = await api.get("/organizers", { params: cleanParams });
+    return data;
+  },
+
   apply: async ({ orgName, bio, website, socials, logoFile }) => {
     const formData = buildOrganizerFormData({ orgName, bio, website, socials, logoFile });
     const { data } = await api.post("/organizers/apply", formData, {

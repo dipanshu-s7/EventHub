@@ -66,10 +66,26 @@ const getMyFollowing = async (req, res, next) => {
   }
 };
 
+const listPublic = async (req, res, next) => {
+  try {
+    const viewerUserId = req.user ? req.user._id : null;
+    const result = await organizerService.listPublicOrganizers(req.query, viewerUserId);
+    return res.status(200).json({
+      success: true,
+      data: result.organizers,
+      pagination: result.pagination,
+      message: "Approved organizers loaded.",
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
 module.exports = {
   apply,
   updateProfile,
   getPublicProfile,
   toggleFollow,
   getMyFollowing,
+  listPublic,
 };

@@ -7,6 +7,7 @@ import ProtectedRoute from "./components/routing/ProtectedRoute";
 import RoleRoute from "./components/routing/RoleRoute";
 import HomePage from "./pages/public/HomePage";
 import EventDetailPage from "./pages/public/EventDetailPage";
+import OrganizersDirectoryPage from "./pages/public/OrganizersDirectoryPage";
 import OrganizerProfilePage from "./pages/public/OrganizerProfilePage";
 import LoginPage from "./pages/auth/LoginPage";
 import RegisterPage from "./pages/auth/RegisterPage";
@@ -48,6 +49,7 @@ export default function App() {
               {/* Public Routes */}
               <Route path="/" element={<HomePage />} />
               <Route path="/events/:slugOrId" element={<EventDetailPage />} />
+              <Route path="/organizers" element={<OrganizersDirectoryPage />} />
               <Route path="/organizers/:slugOrId" element={<OrganizerProfilePage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />

@@ -4,6 +4,7 @@ const env = require("../config/env");
 const User = require("../models/User");
 const OTP = require("../models/OTP");
 const emailService = require("./email.service");
+const { isDemoAccountEmail } = require("../config/demoAccounts");
 const { AppError } = require("../middleware/errorHandler");
 
 const OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -236,6 +237,10 @@ const login = async ({ email, password }) => {
 };
 
 const forgotPassword = async ({ email }) => {
+  if (isDemoAccountEmail(email)) {
+    throw new AppError("Password reset is disabled for demo accounts.", 403);
+  }
+
   const user = await User.findOne({ email });
   if (!user) {
     // Generic response avoids leaking whether an email is registered
@@ -253,6 +258,10 @@ const forgotPassword = async ({ email }) => {
 };
 
 const resetPassword = async ({ email, otp, newPassword }) => {
+  if (isDemoAccountEmail(email)) {
+    throw new AppError("Password reset is disabled for demo accounts.", 403);
+  }
+
   const user = await User.findOne({ email }).select("+password");
   if (!user) {
     throw new AppError("Invalid or expired reset code.", 400);
